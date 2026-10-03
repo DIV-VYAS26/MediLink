@@ -1,0 +1,32 @@
+[project]
+name = "ayush-emr-terminology"
+version = "1.0.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend", ".venv"]
+
+[tool.ruff.lint]
+# Start with correctness-focused rules; widen as existing findings are cleaned up.
+select = ["E9", "F", "B", "S105", "S106"]
+ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = false
+files = ["api", "db", "fhir_tools", "etl", "indexing", "security"]
+
+[tool.ruff.lint.per-file-ignores]
+# Insecure defaults (SECRET_KEY, POSTGRES_PASSWORD, mock token) are tracked in
+# docs/PRODUCTION_CHECKLIST.md Phase 5 and must be removed before release.
+"api/config.py" = ["S105"]
+# Test fixtures use obviously fake credentials.
+"tests/*" = ["S105", "S106"]

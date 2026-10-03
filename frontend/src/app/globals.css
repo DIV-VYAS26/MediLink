@@ -1,0 +1,80 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+
+@theme {
+  --color-bg-base: #f8faf9;
+  --color-bg-subtle: #f1f5f3;
+  --color-bg-canvas: #eef3f0;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-hover: #f4f8f6;
+  --color-bg-surface-active: #edf4f1;
+  --color-bg-surface-card: #ffffff;
+
+  --color-primary-sage: #406d62;
+  --color-primary-sage-soft: #e8f2ee;
+  --color-primary-mint: #0d9488;
+  --color-primary-mint-soft: #e6f7f5;
+  --color-accent-teal: #0f766e;
+  --color-accent-teal-soft: #ccfbf1;
+  --color-accent-blue: #2563eb;
+  --color-accent-blue-soft: #eff6ff;
+  --color-accent-powder: #e0f2fe;
+  --color-accent-lavender: #7c3aed;
+  --color-accent-lavender-soft: #f5f3ff;
+  --color-accent-amber: #d97706;
+  --color-accent-amber-soft: #fef3c7;
+  --color-accent-rose: #e11d48;
+  --color-accent-rose-soft: #ffe4e6;
+  --color-accent-emerald: #059669;
+  --color-accent-emerald-soft: #ecfdf5;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+  --color-text-subtle: #94a3b8;
+  --color-text-inverse: #ffffff;
+
+  --color-border-default: rgba(203, 213, 225, 0.65);
+  --color-border-subtle: rgba(226, 232, 240, 0.8);
+  --color-border-bright: rgba(13, 148, 136, 0.35);
+  --color-border-focus: #0d9488;
+
+  --font-jakarta: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-outfit: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-2xl: 32px;
+  --radius-pill: 9999px;
+}
+
+@layer base {
+  body {
+    @apply font-jakarta bg-bg-base text-text-primary antialiased;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 600px;
+    background: radial-gradient(100% 80% at 50% -10%, rgba(13, 148, 136, 0.05) 0%, rgba(37, 99, 235, 0.02) 50%, transparent 100%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-outfit text-text-primary font-bold tracking-tight;
+  }
+}

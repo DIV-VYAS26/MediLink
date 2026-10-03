@@ -1,2 +1,66 @@
 # MediLink
+
 Bridging Traditional Medicine with Modern Healthcare through Seamless Ayurvedic Data Interoperability.
+
+**AYUSH EMR Terminology Microservice.** Full project context: [updated overview.md](updated%20overview.md).
+
+FastAPI service that maps traditional Indian medicine terms (NAMASTE: Ayurveda, Siddha, Unani) to ICD-11 TM2, exposes them as FHIR R4 terminology resources, and validates FHIR Bundles for NHCX claim readiness.
+
+> **Status: pre-production.** Data in this repo is sample/demo data (placeholder TM2 codes). Not for clinical use. Progress toward production is tracked in [docs/PRODUCTION_CHECKLIST.md](docs/PRODUCTION_CHECKLIST.md); decisions in [docs/DECISIONS.md](docs/DECISIONS.md); measured starting point in [docs/BASELINE.md](docs/BASELINE.md).
+
+## Layout
+| Path | Purpose |
+|---|---|
+| `api/` | FastAPI app, routes (`routes/`, `routes/fhir/`), validators and rule files |
+| `db/` | SQLAlchemy models and session handling |
+| `etl/` | NAMASTE CSV ingestor, FHIR generator, WHO ICD-11 client and sync scheduler |
+| `fhir_tools/` | Condition builder, Bundle builder, problem-list (double-coding) workflow, Bundle validation |
+| `indexing/` | In-memory hash index (exact lookup). Embedding/vector modules are stubs. |
+| `security/` | Auth, access-control and audit stubs (**not production-safe yet**) |
+| `frontend/` | Next.js 16 / React 19 / Tailwind UI |
+| `tests/` | pytest suite. `xfail` tests document known bugs and flip when fixed |
+
+## Run locally
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env              # edit values
+uvicorn api.main:app --reload --port 8000
+```
+Without a reachable Postgres the app falls back to a local SQLite file (development only). API docs: http://localhost:8000/docs
+
+Frontend:
+```bash
+cd frontend && npm install && npm run dev      # http://localhost:3000
+```
+Set `NEXT_PUBLIC_API_BASE_URL` to point at the API.
+
+## Checks
+```bash
+ruff check .
+pytest
+cd frontend && npm run lint && npm run build
+```
+CI (`.github/workflows/ci.yml`) runs the same on Python 3.11 and 3.12.
+
+## Authentication
+Every endpoint except `GET /health`, `GET /` and `GET /metadata` needs an API key (`Authorization: Bearer <key>` or `X-API-Key`).
+```bash
+python -m security.manage_keys create --name "Clinic A" --role doctor --practitioner-id AYU-1
+```
+Roles: `admin`, `doctor`, `practitioner`, `researcher`, `insurance_clerk`. See [docs/runbooks/security.md](docs/runbooks/security.md).
+
+## Main endpoints
+- Terminology search/translate: `GET /$expand?q=`, `POST /$translate`
+- FHIR terminology: `GET /fhir/CodeSystem[/namaste-ayush|/icd11-tm2]`, `GET /fhir/ConceptMap[/...]`, `GET /fhir/ValueSet[/$expand|/namaste-ayush]`,
+  `GET|POST /fhir/CodeSystem/$lookup`, `.../$validate-code`, `POST /fhir/ConceptMap/$translate`, `GET /metadata` (CapabilityStatement)
+- Clinical: `POST /Bundle`, `POST /fhir/Bundle`, `POST /fhir/problem-list/double-code`, `GET /fhir/problem-list/{patient_id}`, `/api/history`, `/api/connections`
+- Privacy: `/api/consents`, `/api/admin/patients/{id}/export|DELETE`, `/api/admin/audit/verify`
+- Reporting: `/analytics/*` (researcher/admin, small groups suppressed), `/claims/*`
+
+## Important data note
+In the source data most `tm2_code` values are NAMASTE's own codes. Only about 11% of concepts carry a real ICD-11 TM2 code; the rest are reported as **unmapped**. See [docs/DECISIONS.md](docs/DECISIONS.md) (D9, D12).
+
+## Architecture
+See [docs/architecture.md](docs/architecture.md). Note: that document still describes a planned 384-dim embedding design; the code uses 768 and semantic search is currently removed (see D7 in DECISIONS.md).

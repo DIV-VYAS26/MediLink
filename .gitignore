@@ -1,0 +1,57 @@
+# macOS
+.DS_Store
+__MACOSX/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+!.env.production
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Node
+node_modules/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# ML models
+*.pt
+*.pth
+*.ckpt
+*.h5
+*.pkl
+
+# Build
+dist/
+build/
+
+# Next.js
+.next/
+frontend/.next/
+next-env.d.ts
+
+# Local databases
+ayush_local.db
+
+# Coverage / tooling caches
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/

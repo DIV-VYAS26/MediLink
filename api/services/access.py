@@ -1,0 +1,75 @@
+"""
+Per-patient access control for clinical data.
+
+  admin                      any patient
+  doctor / practitioner      a patient they recorded data for, or one linked to them through a
+                             doctor-patient connection that carries their practitioner_id
+  anyone else                no patient-level access
+
+Limitation (documented in docs/runbooks/security.md): a connection is created by the clinician, i.e.
+self-asserted. Patient consent (see ConsentRecord and REQUIRE_CONSENT_FOR_WRITES) is the
+mechanism that backs it; integrating ABDM consent artefacts is future work.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from db.models import ClinicalCondition, ClinicalHistoryItem, DoctorPatientConnection
+from security.auth import Principal
+
+CLINICAL_ROLES = {"doctor", "practitioner"}
+
+
+def can_access_patient(db: Session, principal: Principal, patient_id: str) -> bool:
+    if principal.role == "admin":
+        return True
+    if principal.role not in CLINICAL_ROLES:
+        return False
+    if principal.practitioner_id and (
+        db.query(DoctorPatientConnection.id)
+        .filter(
+            DoctorPatientConnection.patient_id == patient_id,
+            DoctorPatientConnection.doctor_id == principal.practitioner_id,
+        )
+        .first()
+    ):
+        return True
+    if db.query(ClinicalCondition.id).filter(
+        ClinicalCondition.patient_id == patient_id, ClinicalCondition.recorded_by == principal.sub
+    ).first():
+        return True
+    return bool(
+        db.query(ClinicalHistoryItem.id)
+        .filter(ClinicalHistoryItem.patient_id == patient_id, ClinicalHistoryItem.recorded_by == principal.sub)
+        .first()
+    )
+
+
+def require_patient_access(db: Session, principal: Principal, patient_id: str) -> None:
+    """404 (not 403) so the response does not reveal whether a patient exists."""
+    if not can_access_patient(db, principal, patient_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "patient_not_found", "message": "Patient not found or not accessible."},
+        )
+
+
+def accessible_patient_ids(db: Session, principal: Principal) -> Optional[set]:
+    """None means 'all patients' (admin); otherwise the set of patient ids this principal may see."""
+    if principal.role == "admin":
+        return None
+    if principal.role not in CLINICAL_ROLES:
+        return set()
+    ids: set = set()
+    if principal.practitioner_id:
+        ids |= {
+            r[0] for r in db.query(DoctorPatientConnection.patient_id).filter(
+                DoctorPatientConnection.doctor_id == principal.practitioner_id
+            )
+        }
+    ids |= {r[0] for r in db.query(ClinicalCondition.patient_id).filter(ClinicalCondition.recorded_by == principal.sub)}
+    ids |= {r[0] for r in db.query(ClinicalHistoryItem.patient_id).filter(ClinicalHistoryItem.recorded_by == principal.sub)}
+    return ids

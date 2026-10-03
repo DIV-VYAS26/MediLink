@@ -1,0 +1,115 @@
+{
+  "_status": "REGRESSION BASELINE generated from the loaded data on 2026-10-03. NOT clinician-reviewed. A qualified reviewer must verify each entry and set reviewed_by/reviewed_on before this counts as a gold standard.",
+  "reviewed_by": null,
+  "reviewed_on": null,
+  "entries": [
+    {
+      "input": "kAsaH",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "EA-3",
+      "tm2_code": "SL41"
+    },
+    {
+      "input": "jvaraH",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "EC-3",
+      "tm2_code": "SP51"
+    },
+    {
+      "input": "atisAraH",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "EB-2",
+      "tm2_code": "SM37"
+    },
+    {
+      "input": "kAmalA",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "ED-3",
+      "tm2_code": "SM41"
+    },
+    {
+      "input": "AdhmAnam",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "AAC-12",
+      "tm2_code": "SM31"
+    },
+    {
+      "input": "AgantujvaraH",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "EC-3.9",
+      "tm2_code": "SP59"
+    },
+    {
+      "input": "AkShepakaH",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "AAC-11",
+      "tm2_code": "SK30"
+    },
+    {
+      "input": "Alasyam (kEvala-kapha)",
+      "system": "Ayurveda",
+      "expect": "mapped",
+      "namaste_code": "ACB-3",
+      "tm2_code": "SP96"
+    },
+    {
+      "input": "ABighAtajajvaraH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "EC-3.9.1",
+      "tm2_code": null
+    },
+    {
+      "input": "AByantara-kRumiH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "NB",
+      "tm2_code": null
+    },
+    {
+      "input": "ANi-marmaviddhaH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "LD-1.8",
+      "tm2_code": null
+    },
+    {
+      "input": "AScyotana-apacAraH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "SN",
+      "tm2_code": null
+    },
+    {
+      "input": "AScyotana-atiyogaH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "SN-2",
+      "tm2_code": null
+    },
+    {
+      "input": "AScyotana-ayogaH",
+      "system": "Ayurveda",
+      "expect": "unmapped",
+      "namaste_code": "SN-1",
+      "tm2_code": null
+    },
+    {
+      "input": "aiyam",
+      "system": "Siddha",
+      "expect": "ambiguous"
+    },
+    {
+      "input": "zzzqqq",
+      "system": null,
+      "expect": "unknown"
+    }
+  ]
+}
