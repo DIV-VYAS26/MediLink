@@ -1,8 +1,19 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { AlertCircle, Link2, RefreshCw, Users } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/AuthProvider";
+
+type Connection = { patientId: string; patientName?: string; patientAbha?: string; doctorId?: string; doctorName?: string; system?: string };
+
 export default function PeoplePage() {
-  return (
-    <div className="max-w-[1240px] mx-auto px-6 py-12 animate-in fade-in duration-500">
-      <h1 className="text-3xl font-bold mb-4">People Directory</h1>
-      <p className="text-text-secondary">This page is currently being migrated to Next.js.</p>
-    </div>
-  );
+  const { user, ready } = useAuth();
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [patientId, setPatientId] = useState(""); const [patientName, setPatientName] = useState(""); const [system, setSystem] = useState("Ayurveda");
+  const [loading, setLoading] = useState(false); const [error, setError] = useState("");
+  const load = useCallback(async () => { if (!user) return; setLoading(true); setError(""); try { const response = await apiFetch("/api/connections?limit=100"); const data = await response.json(); if (!response.ok) throw new Error(data.detail?.reason ?? data.detail?.message ?? "Connections could not be loaded."); setConnections(data); } catch (cause) { setError(cause instanceof Error ? cause.message : "Connections could not be loaded."); } finally { setLoading(false); } }, [user]);
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+  async function connect(event: FormEvent) { event.preventDefault(); setError(""); try { const response = await apiFetch("/api/connections", { method: "POST", body: JSON.stringify({ patientId, patientName: patientName || null, patientAbha: patientId, doctorId: user?.practitioner_id, doctorName: user?.name, system }) }); const data = await response.json(); if (!response.ok) throw new Error(data.detail?.message ?? data.detail?.reason ?? "Connection could not be saved."); setPatientId(""); setPatientName(""); await load(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Connection could not be saved."); } }
+  return <div className="page-container application-page"><header className="app-page-header"><div><p className="eyebrow">Clinical workspace</p><h1>People Directory</h1><p>Manage the doctor-patient relationships visible to your role.</p></div><button className="button button-secondary" onClick={load} disabled={!user || loading}><RefreshCw size={16} />Refresh</button></header>{ready && !user && <div className="auth-required"><Users size={28} /><h2>Sign in to view connections</h2><p>People and patient links are protected clinical data.</p></div>}{user && <div className="two-column-layout people-layout"><form className="tool-panel form-stack" onSubmit={connect}><div className="panel-title"><Link2 size={18} /><h2>Connect a patient</h2></div><div><label className="field-label" htmlFor="patient-id">Patient ID / ABHA ID</label><input id="patient-id" className="field-input" value={patientId} onChange={event => setPatientId(event.target.value)} required /></div><div><label className="field-label" htmlFor="patient-name">Patient name</label><input id="patient-name" className="field-input" value={patientName} onChange={event => setPatientName(event.target.value)} /></div><div><label className="field-label" htmlFor="patient-system">AYUSH system</label><select id="patient-system" className="field-select" value={system} onChange={event => setSystem(event.target.value)}><option>Ayurveda</option><option>Siddha</option><option>Unani</option></select></div><button className="button button-primary button-full" disabled={!patientId.trim()}>Save connection</button></form><section className="tool-panel"><div className="panel-title"><Users size={18} /><h2>Visible connections</h2><span className="count-badge">{connections.length}</span></div>{connections.length === 0 && !loading && <div className="empty-state compact"><Users size={25} /><h3>No connections</h3><p>Create a connection to see it here.</p></div>}<div className="connection-list">{connections.map(connection => <article key={connection.patientId}><span className="avatar-mark">{(connection.patientName ?? connection.patientId).slice(0, 1).toUpperCase()}</span><div><h3>{connection.patientName ?? "Unnamed patient"}</h3><p>{connection.patientId}</p><small>{connection.doctorName ?? connection.doctorId ?? "No doctor"} · {connection.system ?? "System not set"}</small></div></article>)}</div></section></div>}{error && <div className="notice notice-error"><AlertCircle size={18} />{error}</div>}</div>;
 }

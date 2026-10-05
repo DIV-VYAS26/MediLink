@@ -13,10 +13,10 @@ afterEach(() => {
 });
 
 describe("api base URL", () => {
-  it("is empty (same origin) when not configured, never a hosted default", async () => {
+  it("uses the same-origin backend proxy when not configured, never a hosted default", async () => {
     const { API_BASE, apiUrl } = await loadApi();
-    expect(API_BASE).toBe("");
-    expect(apiUrl("/health")).toBe("/health");
+    expect(API_BASE).toBe("/backend");
+    expect(apiUrl("/health")).toBe("/backend/health");
     expect(apiUrl("/health")).not.toMatch(/onrender|https?:/);
   });
 

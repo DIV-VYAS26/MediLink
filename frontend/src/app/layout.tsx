@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import { AuthProvider } from "@/components/AuthProvider";
 
 export const metadata: Metadata = {
   title: "AYUSH EMR Terminology Portal",
@@ -14,11 +15,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="flex flex-col min-h-screen">
-        <Navbar />
-        <main className="flex-1 pb-16">
-          {children}
-        </main>
+      <body>
+        <a href="#main-content" className="skip-link">Skip to content</a>
+        <AuthProvider>
+          <Navbar />
+          <main id="main-content" tabIndex={-1}>
+            {children}
+          </main>
+        </AuthProvider>
       </body>
     </html>
   );

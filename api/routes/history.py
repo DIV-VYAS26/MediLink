@@ -173,7 +173,9 @@ def get_all_connections(
 ):
     """Doctor-patient connections visible to the caller."""
     query = db.query(DoctorPatientConnection)
-    if principal.role != "admin":
+    if principal.role == "patient":
+        query = query.filter(DoctorPatientConnection.patient_id == (principal.abha_id or ""))
+    elif principal.role != "admin":
         query = query.filter(DoctorPatientConnection.doctor_id == (principal.practitioner_id or ""))
     total = query.count()
     conns = (

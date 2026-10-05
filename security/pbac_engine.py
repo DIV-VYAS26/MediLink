@@ -10,18 +10,18 @@ from typing import Dict, FrozenSet, Tuple
 from security.auth import Principal
 
 _CLINICAL = frozenset({"admin", "doctor", "practitioner"})
-_ANY = frozenset({"admin", "doctor", "practitioner", "researcher", "insurance_clerk"})
+_ANY = frozenset({"admin", "doctor", "patient", "practitioner", "researcher", "insurance_clerk"})
 
 # (resource, action) -> roles allowed
 POLICY: Dict[Tuple[str, str], FrozenSet[str]] = {
     ("Terminology", "read"): _ANY,
-    ("Condition", "read"): _CLINICAL,
+    ("Condition", "read"): _CLINICAL | frozenset({"patient"}),
     ("Condition", "write"): _CLINICAL,
-    ("Connection", "read"): _CLINICAL,
+    ("Connection", "read"): _CLINICAL | frozenset({"patient"}),
     ("Connection", "write"): _CLINICAL,
-    ("Consent", "read"): _CLINICAL,
-    ("Consent", "write"): _CLINICAL,
-    ("Claim", "read"): frozenset({"admin", "insurance_clerk", "doctor"}),
+    ("Consent", "read"): _CLINICAL | frozenset({"patient"}),
+    ("Consent", "write"): _CLINICAL | frozenset({"patient"}),
+    ("Claim", "read"): frozenset({"admin", "insurance_clerk", "doctor", "patient"}),
     ("Claim", "validate"): frozenset({"admin", "insurance_clerk", "doctor"}),
     ("AggregateData", "read"): frozenset({"admin", "researcher"}),
     ("PatientData", "export"): frozenset({"admin"}),

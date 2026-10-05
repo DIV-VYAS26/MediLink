@@ -8,7 +8,7 @@ from api.dependencies import get_app_state
 from api.errors import install_error_handlers
 from api.logging_config import setup_logging
 from api.middleware import RequestTimingMiddleware
-from api.routes import analytics, bundle, claims, expand, health, history, metadata, privacy, translate
+from api.routes import analytics, auth, bundle, claims, expand, health, history, metadata, privacy, translate
 from api.routes.fhir import codesystem as fhir_codesystem
 from api.routes.fhir import conceptmap as fhir_conceptmap
 from api.routes.fhir import fhir_bundle, fhir_expand, fhir_ops, fhir_translate
@@ -99,6 +99,7 @@ terminology_read = [Depends(require_permission("Terminology", "read"))]
 
 app.include_router(health.router)  # public: liveness / readiness
 app.include_router(metadata.router)  # /metadata is public by FHIR convention; versions route is protected inside
+app.include_router(auth.router)  # validates credentials and returns the current principal
 app.include_router(expand.router, dependencies=terminology_read)
 app.include_router(translate.router, dependencies=terminology_read)
 app.include_router(bundle.router)  # per-route permission

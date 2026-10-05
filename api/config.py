@@ -56,6 +56,9 @@ class Settings(BaseSettings):
 
     # Development convenience only: accept ABHA_MOCK_TOKEN as a "doctor". Refused in production.
     ALLOW_DEV_TOKEN: bool = False
+    DEMO_DOCTOR_TOKEN: str = "medilink-demo-doctor"
+    DEMO_PATIENT_TOKEN: str = "medilink-demo-patient"
+    DEMO_ADMIN_TOKEN: str = "medilink-demo-admin"
     
     # CORS
     ALLOWED_ORIGINS: Union[str, List[str]] = [

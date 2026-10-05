@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from api.services.access import can_access_patient
+from api.services.access import can_access_patient, require_patient_access
 from db.models import (
     ClinicalCondition,
     ClinicalHistoryItem,
@@ -86,6 +86,8 @@ def record_consent(
     principal: Principal = Depends(require_permission("Consent", "write")),
     audit_logger: AuditLogger = Depends(get_audit_logger),
 ):
+    if principal.role == "patient":
+        require_patient_access(db, principal, payload.patientId)
     if payload.purpose not in VALID_PURPOSES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

@@ -36,6 +36,16 @@ cd frontend && npm install && npm run dev      # http://localhost:3000
 ```
 Set `NEXT_PUBLIC_API_BASE_URL` to point at the API.
 
+Docker (frontend, backend and PostgreSQL/pgvector):
+```bash
+docker compose up --build
+```
+Open http://localhost:3002. The backend is available at http://localhost:8001 and its API docs at
+http://localhost:8001/docs. Override `MEDILINK_FRONTEND_PORT`, `MEDILINK_BACKEND_PORT`, or
+`MEDILINK_DB_PORT` when those host ports are unavailable. The development frontend provides email/password login,
+browser-local signup, and one-click doctor, patient, and administrator demo accounts. Set `ALLOW_DEV_TOKEN=false`
+and use real identity credentials before using non-demo data.
+
 ## Checks
 ```bash
 ruff check .
@@ -49,7 +59,18 @@ Every endpoint except `GET /health`, `GET /` and `GET /metadata` needs an API ke
 ```bash
 python -m security.manage_keys create --name "Clinic A" --role doctor --practitioner-id AYU-1
 ```
-Roles: `admin`, `doctor`, `practitioner`, `researcher`, `insurance_clerk`. See [docs/runbooks/security.md](docs/runbooks/security.md).
+Roles: `admin`, `doctor`, `patient`, `practitioner`, `researcher`, `insurance_clerk`. See [docs/runbooks/security.md](docs/runbooks/security.md).
+
+The local Docker UI also includes these demo logins:
+
+| Role | Email | Password |
+|---|---|---|
+| Doctor | `doctor@medilink.demo` | `Doctor@123` |
+| Patient | `patient@medilink.demo` | `Patient@123` |
+| Administrator | `admin@medilink.demo` | `Admin@123` |
+
+The demo login and signup implementation is deliberately limited to local development. Browser-created accounts are
+stored in local storage and use role-scoped development credentials when calling the backend.
 
 ## Main endpoints
 - Terminology search/translate: `GET /$expand?q=`, `POST /$translate`

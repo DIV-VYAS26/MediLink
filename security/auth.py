@@ -27,7 +27,7 @@ from db.session import get_db
 logger = logging.getLogger("ayush_emr.security.auth")
 
 KEY_PREFIX_TAG = "ayk"
-ROLES = ("admin", "doctor", "practitioner", "researcher", "insurance_clerk")
+ROLES = ("admin", "doctor", "patient", "practitioner", "researcher", "insurance_clerk")
 _LAST_USED_REFRESH = datetime.timedelta(minutes=5)
 
 
@@ -114,9 +114,24 @@ def authenticate_request(token: Optional[str], db: Session) -> Optional[Principa
         return None
     cfg = get_settings()
 
-    if cfg.ALLOW_DEV_TOKEN and not cfg.is_production and token == cfg.ABHA_MOCK_TOKEN:
-        logger.warning("Development token accepted (ALLOW_DEV_TOKEN). Never enable this in production.")
-        return Principal(sub="dev-token", name="Development user", role="doctor", practitioner_id="DEV-0001")
+    if cfg.ALLOW_DEV_TOKEN and not cfg.is_production:
+        demo_principals = {
+            cfg.ABHA_MOCK_TOKEN: Principal(
+                sub="dev-token", name="Development doctor", role="doctor", practitioner_id="DEV-0001"
+            ),
+            cfg.DEMO_DOCTOR_TOKEN: Principal(
+                sub="demo-doctor", name="Dr. Asha Sharma", role="doctor", practitioner_id="DEMO-DR-001"
+            ),
+            cfg.DEMO_PATIENT_TOKEN: Principal(
+                sub="demo-patient", name="Arjun Mehta", role="patient", abha_id="DEMO-PATIENT-001"
+            ),
+            cfg.DEMO_ADMIN_TOKEN: Principal(
+                sub="demo-admin", name="MediLink Administrator", role="admin"
+            ),
+        }
+        if token in demo_principals:
+            logger.warning("Development token accepted (ALLOW_DEV_TOKEN). Never enable this in production.")
+            return demo_principals[token]
 
     parsed = parse_key(token)
     if parsed is None:

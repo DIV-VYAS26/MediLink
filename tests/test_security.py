@@ -59,6 +59,13 @@ def test_invalid_key_is_rejected(anon):
     assert r.headers["www-authenticate"] == "Bearer"
 
 
+def test_authenticated_identity_endpoint(client_as):
+    response = client_as("doctor").get("/api/auth/me")
+    assert response.status_code == 200
+    assert response.json()["role"] == "doctor"
+    assert response.json()["practitioner_id"] == "AYU-TEST-1"
+
+
 def test_x_api_key_header_works(anon, keys):
     r = anon.get("/$expand", params={"q": "kasa"}, headers={"X-API-Key": keys["doctor"]})
     assert r.status_code == 200
@@ -101,6 +108,31 @@ def test_dev_token_refused_unless_explicitly_enabled(anon):
     # ABHA_MOCK_TOKEN default is "test-mock-token"; ALLOW_DEV_TOKEN is off
     r = anon.get("/$expand", params={"q": "kasa"}, headers={"Authorization": "Bearer test-mock-token"})
     assert r.status_code == 401
+
+
+def test_local_demo_tokens_have_separate_roles(monkeypatch):
+    from types import SimpleNamespace
+
+    import security.auth as auth_module
+
+    monkeypatch.setattr(
+        auth_module,
+        "get_settings",
+        lambda: SimpleNamespace(
+            ALLOW_DEV_TOKEN=True,
+            is_production=False,
+            ABHA_MOCK_TOKEN="legacy-doctor",
+            DEMO_DOCTOR_TOKEN="demo-doctor",
+            DEMO_PATIENT_TOKEN="demo-patient",
+            DEMO_ADMIN_TOKEN="demo-admin",
+        ),
+    )
+    with SessionLocal() as db:
+        assert auth_module.authenticate_request("demo-doctor", db).role == "doctor"
+        patient = auth_module.authenticate_request("demo-patient", db)
+        assert patient.role == "patient"
+        assert patient.abha_id == "DEMO-PATIENT-001"
+        assert auth_module.authenticate_request("demo-admin", db).role == "admin"
 
 
 # ── role-based access ────────────────────────────────────────────────────────

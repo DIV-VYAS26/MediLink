@@ -1,60 +1,74 @@
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: ayush_pgvector_db
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ayush_user
-      POSTGRES_PASSWORD: ayush_password
-      POSTGRES_DB: ayush_terminology_db
+      POSTGRES_USER: ${POSTGRES_USER:-ayush_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayush_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ayush_terminology_db}
     ports:
-      - "5432:5432"
+      - "${MEDILINK_DB_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ayush_user -d ayush_terminology_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ayush_user} -d ${POSTGRES_DB:-ayush_terminology_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ayush_fastapi_backend
-    restart: always
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
     environment:
-      - APP_NAME=AYUSH EMR Terminology Microservice
-      - APP_ENV=development
-      - LOG_LEVEL=INFO
-      - POSTGRES_USER=ayush_user
-      - POSTGRES_PASSWORD=ayush_password
-      - POSTGRES_DB=ayush_terminology_db
-      - POSTGRES_HOST=db
-      - POSTGRES_PORT=5432
-      - DATABASE_URL=postgresql://ayush_user:ayush_password@db:5432/ayush_terminology_db
-      - ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5174,http://localhost:5173,http://localhost:80,http://127.0.0.1:5174,http://127.0.0.1:5173
+      APP_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ayush_user}:${POSTGRES_PASSWORD:-ayush_password}@db:5432/${POSTGRES_DB:-ayush_terminology_db}
+      POSTGRES_USER: ${POSTGRES_USER:-ayush_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayush_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ayush_terminology_db}
+      POSTGRES_HOST: db
+      ALLOWED_ORIGINS: http://localhost:${MEDILINK_FRONTEND_PORT:-3002},http://127.0.0.1:${MEDILINK_FRONTEND_PORT:-3002}
+      # Compose is an explicitly local development profile. Keep its sign-in
+      # credential independent from stricter values in the host .env file.
+      ALLOW_DEV_TOKEN: "true"
+      ABHA_MOCK_TOKEN: test-mock-token
+      DEMO_DOCTOR_TOKEN: medilink-demo-doctor
+      DEMO_PATIENT_TOKEN: medilink-demo-patient
+      DEMO_ADMIN_TOKEN: medilink-demo-admin
+      WHO_USE_MOCK: ${WHO_USE_MOCK:-true}
+    ports:
+      - "${MEDILINK_BACKEND_PORT:-8001}:8000"
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 10
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: ayush_vite_frontend
-    restart: always
+      args:
+        BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
     ports:
-      - "5174:80"
+      - "${MEDILINK_FRONTEND_PORT:-3002}:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   pgdata:

@@ -4,6 +4,7 @@ Per-patient access control for clinical data.
   admin                      any patient
   doctor / practitioner      a patient they recorded data for, or one linked to them through a
                              doctor-patient connection that carries their practitioner_id
+  patient                    only the patient id attached to the credential
   anyone else                no patient-level access
 
 Limitation (documented in docs/runbooks/security.md): a connection is created by the clinician, i.e.
@@ -26,6 +27,8 @@ CLINICAL_ROLES = {"doctor", "practitioner"}
 def can_access_patient(db: Session, principal: Principal, patient_id: str) -> bool:
     if principal.role == "admin":
         return True
+    if principal.role == "patient":
+        return bool(principal.abha_id and principal.abha_id == patient_id)
     if principal.role not in CLINICAL_ROLES:
         return False
     if principal.practitioner_id and (
@@ -61,6 +64,8 @@ def accessible_patient_ids(db: Session, principal: Principal) -> Optional[set]:
     """None means 'all patients' (admin); otherwise the set of patient ids this principal may see."""
     if principal.role == "admin":
         return None
+    if principal.role == "patient":
+        return {principal.abha_id} if principal.abha_id else set()
     if principal.role not in CLINICAL_ROLES:
         return set()
     ids: set = set()
