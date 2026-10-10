@@ -1,6 +1,6 @@
 from functools import lru_cache
 from typing import List, Optional, Union
-from pydantic import field_validator
+from pydantic import Field, field_validator
 try:
     from pydantic_settings import BaseSettings, SettingsConfigDict
 except ImportError:
@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     DEMO_PATIENT_TOKEN: str = "medilink-demo-patient"
     DEMO_ADMIN_TOKEN: str = "medilink-demo-admin"
     
+    SESSION_HOURS: int = Field(12, ge=1, le=168)
+
     # CORS
     ALLOWED_ORIGINS: Union[str, List[str]] = [
         "http://localhost:3000",

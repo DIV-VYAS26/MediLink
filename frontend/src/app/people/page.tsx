@@ -1,19 +1,32 @@
 "use client";
-
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Link2, RefreshCw, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 
-type Connection = { patientId: string; patientName?: string; patientAbha?: string; doctorId?: string; doctorName?: string; system?: string };
-
+type Connection = { patientId: string; patientName?: string; doctorId?: string; doctorName?: string; system?: string };
 export default function PeoplePage() {
-  const { user, ready } = useAuth();
+  const { user } = useAuth();
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [patientId, setPatientId] = useState(""); const [patientName, setPatientName] = useState(""); const [system, setSystem] = useState("Ayurveda");
-  const [loading, setLoading] = useState(false); const [error, setError] = useState("");
-  const load = useCallback(async () => { if (!user) return; setLoading(true); setError(""); try { const response = await apiFetch("/api/connections?limit=100"); const data = await response.json(); if (!response.ok) throw new Error(data.detail?.reason ?? data.detail?.message ?? "Connections could not be loaded."); setConnections(data); } catch (cause) { setError(cause instanceof Error ? cause.message : "Connections could not be loaded."); } finally { setLoading(false); } }, [user]);
+  const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const response = await apiFetch("/api/connections?limit=200"); const data = await response.json();
+      if (!response.ok) throw new Error(data.detail?.message ?? "Connections could not be loaded.");
+      setConnections(data);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Connections could not be loaded."); }
+  }, []);
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
-  async function connect(event: FormEvent) { event.preventDefault(); setError(""); try { const response = await apiFetch("/api/connections", { method: "POST", body: JSON.stringify({ patientId, patientName: patientName || null, patientAbha: patientId, doctorId: user?.practitioner_id, doctorName: user?.name, system }) }); const data = await response.json(); if (!response.ok) throw new Error(data.detail?.message ?? data.detail?.reason ?? "Connection could not be saved."); setPatientId(""); setPatientName(""); await load(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Connection could not be saved."); } }
-  return <div className="page-container application-page"><header className="app-page-header"><div><p className="eyebrow">Clinical workspace</p><h1>People Directory</h1><p>Manage the doctor-patient relationships visible to your role.</p></div><button className="button button-secondary" onClick={load} disabled={!user || loading}><RefreshCw size={16} />Refresh</button></header>{ready && !user && <div className="auth-required"><Users size={28} /><h2>Sign in to view connections</h2><p>People and patient links are protected clinical data.</p></div>}{user && <div className="two-column-layout people-layout"><form className="tool-panel form-stack" onSubmit={connect}><div className="panel-title"><Link2 size={18} /><h2>Connect a patient</h2></div><div><label className="field-label" htmlFor="patient-id">Patient ID / ABHA ID</label><input id="patient-id" className="field-input" value={patientId} onChange={event => setPatientId(event.target.value)} required /></div><div><label className="field-label" htmlFor="patient-name">Patient name</label><input id="patient-name" className="field-input" value={patientName} onChange={event => setPatientName(event.target.value)} /></div><div><label className="field-label" htmlFor="patient-system">AYUSH system</label><select id="patient-system" className="field-select" value={system} onChange={event => setSystem(event.target.value)}><option>Ayurveda</option><option>Siddha</option><option>Unani</option></select></div><button className="button button-primary button-full" disabled={!patientId.trim()}>Save connection</button></form><section className="tool-panel"><div className="panel-title"><Users size={18} /><h2>Visible connections</h2><span className="count-badge">{connections.length}</span></div>{connections.length === 0 && !loading && <div className="empty-state compact"><Users size={25} /><h3>No connections</h3><p>Create a connection to see it here.</p></div>}<div className="connection-list">{connections.map(connection => <article key={connection.patientId}><span className="avatar-mark">{(connection.patientName ?? connection.patientId).slice(0, 1).toUpperCase()}</span><div><h3>{connection.patientName ?? "Unnamed patient"}</h3><p>{connection.patientId}</p><small>{connection.doctorName ?? connection.doctorId ?? "No doctor"} · {connection.system ?? "System not set"}</small></div></article>)}</div></section></div>}{error && <div className="notice notice-error"><AlertCircle size={18} />{error}</div>}</div>;
+  async function connect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = event.currentTarget; setBusy(true); setError("");
+    try {
+      const response = await apiFetch("/api/connections", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.detail?.message ?? "Connection could not be saved.");
+      form.reset(); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Connection could not be saved."); }
+    finally { setBusy(false); }
+  }
+  return <div className="page-container application-page"><header className="app-page-header"><div><p className="eyebrow">Care team</p><h1>{user?.role === "patient" ? "Your doctor" : "Patient assignments"}</h1><p>{user?.role === "admin" ? "Assign registered patients to approved doctors. Account IDs are listed under Accounts." : "Only your own care relationships appear here."}</p></div><button className="button button-secondary" onClick={load}>Refresh</button></header>{error && <p className="notice notice-error" role="alert">{error}</p>}
+    {user?.role === "admin" && <form className="tool-panel form-stack" onSubmit={connect}><h2>Assign or reassign a patient</h2><label className="field-label" htmlFor="patient-id">Patient account ID</label><input className="field-input" id="patient-id" name="patientId" required /><label className="field-label" htmlFor="doctor-id">Approved doctor account ID</label><input className="field-input" id="doctor-id" name="doctorId" required /><label className="field-label" htmlFor="patient-system">AYUSH system</label><select id="patient-system" className="field-select" name="system"><option>Ayurveda</option><option>Siddha</option><option>Unani</option></select><button className="button button-primary" disabled={busy}>Save assignment</button></form>}
+    <section className="tool-panel"><h2>{user?.role === "patient" ? "Assigned care team" : "Visible patients"}</h2>{connections.length === 0 && <p>No assignments yet.</p>}<div className="connection-list">{connections.map(connection => <article key={connection.patientId}><div><h3>{connection.patientName ?? "Patient"}</h3><p>{connection.patientId}</p><small>{connection.doctorName ?? connection.doctorId} · {connection.system}</small></div></article>)}</div></section>
+  </div>;
 }

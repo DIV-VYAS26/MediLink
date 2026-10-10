@@ -1,7 +1,8 @@
 # Security runbook
 
 ## Authentication
-API keys with roles (decision D3). Clients send `Authorization: Bearer <key>` or `X-API-Key: <key>`.
+Browser accounts use Argon2id passwords and database-backed HttpOnly cookie sessions. See [accounts](accounts.md).
+Machine integrations use API keys with roles (decision D3). Clients send `Authorization: Bearer <key>` or `X-API-Key: <key>`.
 
 ```bash
 python -m security.manage_keys create --name "Clinic A EMR" --role doctor --practitioner-id AYU-10492 --expires-in-days 365
@@ -15,18 +16,27 @@ python -m security.manage_keys verify-audit
 - `ALLOW_DEV_TOKEN` exists for local development only and is refused in production.
 
 ## Roles and permissions (deny by default, `security/pbac_engine.py`)
-| Role | Terminology read | Clinical read/write | Connections / consent | Claims | Analytics | Admin (export/erase/audit verify) |
-|---|---|---|---|---|---|---|
-| admin | yes | all patients | yes | yes | yes | yes |
-| doctor, practitioner | yes | own/connected patients | yes | doctor: yes | no | no |
-| insurance_clerk | yes | no | no | yes | no | no |
-| researcher | yes | no | no | no | yes | no |
+| Role | Terminology tools | Clinical data | Assignments / consent | System tools |
+|---|---|---|---|---|
+| admin | yes | read for administration; no diagnosis writes | manage assignments and consent | account management, analytics, audit, export/erase |
+| approved doctor | yes | read/write currently assigned patients | read assignments and consent; cannot self-assign | own patient claims |
+| patient | no | own records, read only | own assignment; grant/withdraw own consent | no |
 
-Public routes: `/health`, `/`, `/metadata` (FHIR CapabilityStatement). `/docs` is public only outside production.
-A test (`tests/test_security.py`) walks every route and fails if one answers without credentials unless it is on the public list.
+Public routes include `/api/auth/login` and `/api/auth/signup`, plus `/health`, `/`, `/metadata`.
+`/docs` is public only outside production. Signup accepts only doctor/patient roles and doctors start pending.
+A test walks every route and checks that all other routes require credentials.
 
 ## Patient-level access
-Doctors/practitioners can read a patient only if they recorded data for that patient or a doctor-patient connection carries their practitioner id; unauthorised lookups return 404 so existence is not revealed. **Limitation:** connections are created by the clinician (self-asserted). Patient consent (below) is the control that backs them; linking to ABDM consent artefacts is future work.
+Application accounts use stable user IDs and internal patient IDs (ABHA is optional). Every browser
+request resolves current account status from the database. A pending doctor cannot use clinical tools.
+Assigned doctors lose access on reassignment, including to records they wrote earlier. Patients can
+only read records matching their internal ID. Only admins can assign registered active patients to
+approved doctors. FHIR writes are checked against the assigned patient before persistence.
+
+Legacy machine API keys keep their existing recorded-by/connected-patient access model and can ingest
+records for external patient IDs. They are privileged integration credentials, never browser login
+credentials. Use narrowly scoped integration credentials and retire unused keys. They do not inherit
+browser account disabling or doctor approval, so revoke them separately when retiring an integration.
 
 ## Audit log
 Append-only and hash-chained (`seq`, `prev_hash`, `entry_hash`). `GET /api/admin/audit/verify` or `python -m security.manage_keys verify-audit` recomputes the chain and reports the first break. Entries hold ids and counts, never patient names, ABHA numbers or free text.
@@ -42,7 +52,7 @@ Append-only and hash-chained (`seq`, `prev_hash`, `entry_hash`). `GET /api/admin
 - **Counters are per process.** With several instances each enforces its own limit; use a shared store (Redis) or enforce at the gateway before scaling out.
 - `MAX_REQUEST_BYTES` caps bodies (also when streamed). Security headers, `no-store` caching and (in production) HSTS on every response.
 - `TRUST_PROXY_HEADERS=true` only behind a proxy you control that sets `X-Forwarded-For`; otherwise attackers can spoof their address.
-- CORS: explicit origins only, no credentials mode, no wildcard regex.
+- CORS: explicit origins with credentials mode and CSRF headers. Browser mutation requests must use an exact allowed origin (if supplied) and the non-simple X-MediLink-Request header; authenticated cookie mutations also require a session-bound X-CSRF-Token.
 
 ## Startup guard
 With `APP_ENV=production` the application refuses to start if `SECRET_KEY` is default/short, the database still uses the development password, CORS contains `*` or localhost, or demo/dev switches are on (`api/config.py: production_problems`).
@@ -57,6 +67,7 @@ CI runs `pip-audit`, `npm audit --audit-level=high` and gitleaks. Last local run
 
 ## Known gaps
 - No independent security review or penetration test yet (Phase 5 gate requires one).
-- No MFA or key-rotation automation; rotation is manual via the CLI.
+- Email verification, password-reset email delivery, and MFA remain deployment prerequisites for public onboarding.
+- No key-rotation automation; rotation is manual via the CLI.
 - Rate limits are per process (see above).
 - Analytics suppression protects against small cells only; it is not differential privacy.

@@ -150,6 +150,11 @@ def _systems_for(db: Session, terms: List[str]) -> Dict[str, str]:
     return mapping
 
 
+def _stored_provenance(db: Session) -> tuple[bool, str]:
+    synthetic = db.query(ClinicalCondition.id).filter(ClinicalCondition.mapping_source == "synthetic-presentation-v1").first() is not None
+    return synthetic, "STORED_AGGREGATE_INCLUDES_SYNTHETIC_PRESENTATION_DATA" if synthetic else PROVENANCE_REAL
+
+
 def _demo_allowed() -> bool:
     return get_settings().demo_data_enabled
 
@@ -203,8 +208,8 @@ def get_morbidity_frequency(
                                    percentage=round(count * 100.0 / total, 1)))
     shown.sort(key=lambda i: (-i.count, i.term))
     return MorbidityFrequencyResponse(
-        total_records=total, systems=dict(systems), top_conditions=shown[:20], is_demo=False,
-        data_provenance=PROVENANCE_REAL, min_cell_size=k, suppressed_groups=suppressed,
+        total_records=total, systems=dict(systems), top_conditions=shown[:20], is_demo=_stored_provenance(db)[0],
+        data_provenance=_stored_provenance(db)[1], min_cell_size=k, suppressed_groups=suppressed,
     )
 
 
@@ -280,7 +285,7 @@ def get_probability_table(
             pattern_total_count=totals[term], conditional_probability=round(count / totals[term], 4),
         ))
     rows.sort(key=lambda r: (r.traditional_pattern, -r.conditional_probability))
-    return ProbabilityTableResponse(rows=rows, is_demo=False, data_provenance=PROVENANCE_REAL,
+    return ProbabilityTableResponse(rows=rows, is_demo=_stored_provenance(db)[0], data_provenance=_stored_provenance(db)[1],
                                     min_cell_size=k, suppressed_groups=suppressed)
 
 
@@ -336,6 +341,6 @@ def get_encounter_trends(
             other_count=shown(counts.get("Other", 0)),
         ))
     return EncounterTrendsResponse(
-        days_tracked=days, trends=trends, is_demo=False,
-        data_provenance=PROVENANCE_REAL if rows else PROVENANCE_EMPTY, min_cell_size=k, suppressed_days=suppressed_days,
+        days_tracked=days, trends=trends, is_demo=_stored_provenance(db)[0] if rows else False,
+        data_provenance=_stored_provenance(db)[1] if rows else PROVENANCE_EMPTY, min_cell_size=k, suppressed_days=suppressed_days,
     )

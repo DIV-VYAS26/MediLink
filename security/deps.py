@@ -28,6 +28,8 @@ def require_permission(resource: str, action: str) -> Callable[..., Principal]:
         pbac: PBACEngine = Depends(get_pbac_engine),
         audit: AuditLogger = Depends(get_audit_logger),
     ) -> Principal:
+        if principal.account_status != "active":
+            raise HTTPException(403, detail={"message": "Your doctor account is awaiting administrator approval."})
         decision = pbac.evaluate(principal.role, resource, action)
         if not decision.allowed:
             # Best effort: a denied request must not become an error just because auditing failed.

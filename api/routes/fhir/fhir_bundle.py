@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from api.services.access import require_patient_access
+from api.services.access import require_patient_access, require_patient_write_access
 from api.services.bundle_ingest import ingest_bundle
 from api.services.consent import require_consent_if_enabled
 from api.validators.icd11_rule_validator import ICD11RuleValidator, get_icd11_validator
@@ -38,6 +38,7 @@ def _persist_with_audit(service, result, db, audit_logger, payload, client_ip, e
     """Persist and audit in ONE transaction; refuse the write if the audit cannot be recorded."""
     pid = payload.patient_id.split("/")[-1]
     eid = payload.encounter_id.split("/")[-1] if payload.encounter_id else None
+    require_patient_write_access(db, principal, pid)
     require_consent_if_enabled(db, pid)
     db_b, db_c = service.persist_double_coding(
         result, db, patient_id=pid, encounter_id=eid, commit=False, recorded_by=principal.sub

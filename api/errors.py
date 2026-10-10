@@ -94,6 +94,11 @@ def install_error_handlers(app: FastAPI) -> None:
                 for err in exc.errors()
             ]
             return JSONResponse(status_code=422, content=operation_outcome(issues), media_type=FHIR_JSON)
+        if request.url.path.startswith("/api/auth/"):
+            # Never echo passwords (including rejected input) in validation responses.
+            issues = [{"field": ".".join(str(v) for v in e.get("loc", [])[1:]),
+                       "message": e.get("msg", "Invalid value")} for e in exc.errors()]
+            return JSONResponse(status_code=422, content={"detail": {"message": "Please check the form fields.", "fields": issues}})
         from fastapi.encoders import jsonable_encoder
 
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors())})

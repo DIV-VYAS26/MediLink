@@ -9,24 +9,26 @@ from typing import Dict, FrozenSet, Tuple
 
 from security.auth import Principal
 
-_CLINICAL = frozenset({"admin", "doctor", "practitioner"})
+_CLINICAL = frozenset({"doctor", "practitioner"})
 _ANY = frozenset({"admin", "doctor", "patient", "practitioner", "researcher", "insurance_clerk"})
 
 # (resource, action) -> roles allowed
 POLICY: Dict[Tuple[str, str], FrozenSet[str]] = {
-    ("Terminology", "read"): _ANY,
-    ("Condition", "read"): _CLINICAL | frozenset({"patient"}),
+    ("Terminology", "read"): _ANY - frozenset({"patient"}),
+    ("Condition", "read"): _CLINICAL | frozenset({"patient", "admin"}),
     ("Condition", "write"): _CLINICAL,
-    ("Connection", "read"): _CLINICAL | frozenset({"patient"}),
-    ("Connection", "write"): _CLINICAL,
-    ("Consent", "read"): _CLINICAL | frozenset({"patient"}),
-    ("Consent", "write"): _CLINICAL | frozenset({"patient"}),
+    ("Connection", "read"): _CLINICAL | frozenset({"patient", "admin"}),
+    ("Connection", "write"): frozenset({"admin"}),
+    ("Consent", "read"): _CLINICAL | frozenset({"patient", "admin"}),
+    ("Consent", "write"): frozenset({"patient", "admin"}),
     ("Claim", "read"): frozenset({"admin", "insurance_clerk", "doctor", "patient"}),
     ("Claim", "validate"): frozenset({"admin", "insurance_clerk", "doctor"}),
     ("AggregateData", "read"): frozenset({"admin", "researcher"}),
     ("PatientData", "export"): frozenset({"admin"}),
     ("PatientData", "erase"): frozenset({"admin"}),
     ("Audit", "verify"): frozenset({"admin"}),
+    ("Account", "manage"): frozenset({"admin"}),
+    ("Profile", "read"): _ANY,
     ("Terminology", "reindex"): frozenset({"admin"}),
 }
 

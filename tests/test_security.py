@@ -12,6 +12,8 @@ from tests.conftest import valid_bundle
 
 # Routes that are intentionally reachable without credentials.
 PUBLIC = {
+    ("POST", "/api/auth/login"),
+    ("POST", "/api/auth/signup"),
     ("GET", "/"),
     ("GET", "/health"),
     ("GET", "/metadata"),
@@ -207,22 +209,27 @@ def test_history_ids_are_server_assigned_uuids(client_as):
 
 
 def test_connection_cannot_be_taken_over_or_forged(client_as):
-    d1, d2 = client_as("doctor"), client_as("doctor2")
-    assert d1.post("/api/connections", json={"patientId": "cp-1"}).status_code == 200
-    # cannot assign a patient to someone else
-    assert d1.post("/api/connections", json={"patientId": "cp-2", "doctorId": "SOMEONE-ELSE"}).status_code == 403
-    # cannot steal an existing connection
-    assert d2.post("/api/connections", json={"patientId": "cp-1"}).status_code == 409
-    conn = {c["patientId"]: c for c in d1.get("/api/connections").json()}["cp-1"]
-    assert conn["doctorId"] == "AYU-TEST-1"
+    # Assignments now require an administrator; approved doctors cannot self-assign or steal patients.
+    for label in ("doctor", "doctor2"):
+        assert client_as(label).post("/api/connections", json={"patientId": "cp-1"}).status_code == 403
+        assert client_as(label).post("/api/connections", json={"patientId": "cp-2", "doctorId": "SOMEONE-ELSE"}).status_code == 403
+    assert client_as("admin").post("/api/connections", json={"patientId": "unregistered", "doctorId": "missing"}).status_code == 422
 
 
 def test_connection_grants_read_access_to_existing_records(client_as):
     client_as("doctor").post("/fhir/Bundle", json=_bundle_for("p-linked"))
     assert client_as("practitioner").get("/fhir/problem-list/p-linked").status_code == 404
-    client_as("admin").post(
+    from db.models import UserAccount
+    from security.accounts import DUMMY_HASH
+    with SessionLocal() as db:
+        db.add_all([
+            UserAccount(id="p-linked", name="Patient", email="linked-p@example.test", role="patient", status="active", password_hash=DUMMY_HASH),
+            UserAccount(id="AYU-TEST-3", name="Doctor", email="linked-d@example.test", role="doctor", status="active", password_hash=DUMMY_HASH),
+        ])
+        db.commit()
+    assert client_as("admin").post(
         "/api/connections", json={"patientId": "p-linked", "doctorId": "AYU-TEST-3", "doctorName": "P"}
-    )
+    ).status_code == 200
     assert client_as("practitioner").get("/fhir/problem-list/p-linked").status_code == 200
 
 
@@ -295,13 +302,13 @@ def test_correction_audit_stores_digest_not_free_text(client_as):
 # ── consent and data-subject rights ──────────────────────────────────────────
 
 def test_consent_lifecycle(client_as):
-    d = client_as("doctor")
+    d = client_as("admin")
     c = d.post("/api/consents", json={"patientId": "cons-1", "purpose": "treatment", "noticeVersion": "v1"})
     assert c.status_code == 201 and c.json()["revokedAt"] is None
     assert d.post("/api/consents", json={"patientId": "cons-1", "purpose": "nonsense"}).status_code == 422
     revoked = d.post(f"/api/consents/{c.json()['id']}/revoke")
     assert revoked.status_code == 200 and revoked.json()["revokedAt"] is not None
-    assert client_as("doctor2").post(f"/api/consents/{c.json()['id']}/revoke").status_code == 404
+    assert client_as("doctor2").post(f"/api/consents/{c.json()['id']}/revoke").status_code == 403
 
 
 def test_consent_required_when_enabled(client_as, monkeypatch):
@@ -313,7 +320,7 @@ def test_consent_required_when_enabled(client_as, monkeypatch):
     d = client_as("doctor")
     r = d.post("/fhir/Bundle", json=_bundle_for("needs-consent"))
     assert r.status_code == 403 and r.json()["issue"][0]["code"] == "forbidden"
-    d.post("/api/consents", json={"patientId": "needs-consent", "purpose": "treatment"})
+    client_as("admin").post("/api/consents", json={"patientId": "needs-consent", "purpose": "treatment"})
     assert d.post("/fhir/Bundle", json=_bundle_for("needs-consent")).status_code == 201
 
 

@@ -1,7 +1,27 @@
+"use client";
+
 import { ArrowRight, ArrowDown, Search, Leaf, ArrowLeftRight, Files } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { canVisit } from "@/lib/permissions";
 import Link from "next/link";
 
 export default function Home() {
+  const { user, ready } = useAuth();
+  if (!ready) return <div className="page-container application-page">Checking your session…</div>;
+  if (user) {
+    const links = [
+      { href: "/profile", label: "Your profile and consent", text: "Account details and patient consent settings." },
+      { href: "/history", label: "Clinical history", text: "View the patient records available to your account." },
+      { href: "/people", label: user.role === "patient" ? "Your doctor" : "Patient assignments", text: "Your care relationships." },
+      { href: "/admin", label: "Accounts and approvals", text: "Approve doctors and manage user accounts." },
+      { href: "/search", label: "Terminology search", text: "Find available traditional medicine concepts." },
+      { href: "/translate", label: "Translation", text: "Inspect available coding mappings." },
+      { href: "/bundle", label: "Clinical bundles", text: "Add clinical records for assigned patients." },
+      { href: "/claims", label: "Claims", text: "Inspect claim readiness." },
+      { href: "/analytics", label: "Analytics", text: "Inspect aggregate system activity." },
+    ];
+    return <div className="page-container application-page"><header className="app-page-header"><div><p className="eyebrow">{user.role} workspace</p><h1>Welcome, {user.name}</h1><p>{user.account_status === "pending" ? "Your doctor account is saved and awaiting administrator approval. Clinical access will become available after approval; refresh this page to check." : "Choose a feature available to your account."}</p></div></header><div className="metric-grid">{links.filter(link => canVisit(user, link.href)).map(link => <Link className="tool-panel" key={link.href} href={link.href}><h2>{link.label}</h2><p>{link.text}</p></Link>)}</div></div>;
+  }
   return (
     <div className="page-container home-page">
       <section className="hero" aria-labelledby="hero-title">

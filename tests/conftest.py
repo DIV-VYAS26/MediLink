@@ -18,6 +18,8 @@ _tmp = tempfile.mkdtemp(prefix="ayush_test_")
 # CI sets TEST_DATABASE_URL to run the whole suite against real Postgres + pgvector.
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{Path(_tmp, 'test.db').as_posix()}"
 os.environ["APP_ENV"] = "test"
+# Tests never use credentials or call WHO from a developer's .env.
+os.environ["WHO_USE_MOCK"] = "true"
 # The shared suite fires many requests from one address; dedicated tests exercise the limiters.
 os.environ["RATE_LIMIT_PER_MINUTE"] = "1000000"
 os.environ["AUTH_FAIL_LIMIT_PER_MINUTE"] = "1000000"

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import AccessGate from "@/components/AccessGate";
 import Navbar from "@/components/Navbar";
 import { AuthProvider } from "@/components/AuthProvider";
 
@@ -20,7 +21,7 @@ export default function RootLayout({
         <AuthProvider>
           <Navbar />
           <main id="main-content" tabIndex={-1}>
-            {children}
+            <AccessGate>{children}</AccessGate>
           </main>
         </AuthProvider>
       </body>

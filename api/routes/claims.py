@@ -127,6 +127,8 @@ def get_claim_dashboard(
                 failure_reason=(None if icd_res.valid else icd_res.message) or nhcx_res.failureReason,
                 suggested_fix=nhcx_res.suggestedFix,
                 codings=codings,
+                is_demo=any(t.get("system") == "urn:medilink:data-provenance" and t.get("code") == "synthetic-presentation-v1"
+                            for t in raw.get("meta", {}).get("tag", [])),
             )
         )
 

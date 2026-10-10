@@ -20,6 +20,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from api.correction_logger import CorrectionLogger, CorrectionPayload
+from api.services.access import require_patient_write_access
 from api.services.consent import require_consent_if_enabled
 from api.validators.icd11_rule_validator import ICD11RuleValidator, ValidationResult
 from api.validators.nhcx_claim_checker import ClaimCheckResult, CodingInput, NHCXClaimChecker
@@ -125,6 +126,26 @@ def ingest_bundle(
 
     # 2 ── consent
     patient_ids = sorted({_patient_of(c, patient_id) for c in conditions} | ({patient_id} if patient_id else set()))
+    if principal.user_id:
+        # Browser clinical ingestion is deliberately one patient per bundle. Validate every
+        # resource, including observations/encounters, before retaining the raw bundle.
+        referenced = set()
+        for entry in entries:
+            resource = entry.get("resource", {})
+            kind = resource.get("resourceType")
+            if kind not in {"Patient", "Condition", "Encounter", "Observation"} or resource.get("contained"):
+                raise HTTPException(422, detail={"message": "Unsupported clinical resource in this patient bundle."})
+            if kind == "Patient":
+                referenced.add(resource.get("id"))
+            else:
+                reference = (resource.get("subject") or {}).get("reference", "")
+                if not reference.startswith("Patient/") or reference.count("/") != 1:
+                    raise HTTPException(422, detail={"message": "Every clinical resource must reference Patient/<id>."})
+                referenced.add(reference.removeprefix("Patient/"))
+        if not referenced or None in referenced or "" in referenced or len(referenced) != 1:
+            raise HTTPException(422, detail={"message": "Submit one assigned patient per bundle using Patient/<id> references."})
+        for pid in referenced:
+            require_patient_write_access(db, principal, pid)
     for pid in patient_ids:
         require_consent_if_enabled(db, pid)
 

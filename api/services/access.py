@@ -2,14 +2,11 @@
 Per-patient access control for clinical data.
 
   admin                      any patient
-  doctor / practitioner      a patient they recorded data for, or one linked to them through a
-                             doctor-patient connection that carries their practitioner_id
-  patient                    only the patient id attached to the credential
-  anyone else                no patient-level access
+  application doctor         only patients currently assigned by an administrator
+  legacy API credential      connected patients or records written by that credential
+  patient                    only the internal patient id attached to the account
 
-Limitation (documented in docs/runbooks/security.md): a connection is created by the clinician, i.e.
-self-asserted. Patient consent (see ConsentRecord and REQUIRE_CONSENT_FOR_WRITES) is the
-mechanism that backs it; integrating ABDM consent artefacts is future work.
+ABHA is optional; application identity and record ownership use internal account IDs.
 """
 from __future__ import annotations
 
@@ -28,7 +25,7 @@ def can_access_patient(db: Session, principal: Principal, patient_id: str) -> bo
     if principal.role == "admin":
         return True
     if principal.role == "patient":
-        return bool(principal.abha_id and principal.abha_id == patient_id)
+        return bool((principal.patient_id or principal.abha_id) == patient_id)
     if principal.role not in CLINICAL_ROLES:
         return False
     if principal.practitioner_id and (
@@ -40,6 +37,8 @@ def can_access_patient(db: Session, principal: Principal, patient_id: str) -> bo
         .first()
     ):
         return True
+    if principal.user_id:
+        return False  # application doctors must have a current administrator-assigned connection
     if db.query(ClinicalCondition.id).filter(
         ClinicalCondition.patient_id == patient_id, ClinicalCondition.recorded_by == principal.sub
     ).first():
@@ -65,7 +64,7 @@ def accessible_patient_ids(db: Session, principal: Principal) -> Optional[set]:
     if principal.role == "admin":
         return None
     if principal.role == "patient":
-        return {principal.abha_id} if principal.abha_id else set()
+        return {principal.patient_id or principal.abha_id} if (principal.patient_id or principal.abha_id) else set()
     if principal.role not in CLINICAL_ROLES:
         return set()
     ids: set = set()
@@ -75,6 +74,14 @@ def accessible_patient_ids(db: Session, principal: Principal) -> Optional[set]:
                 DoctorPatientConnection.doctor_id == principal.practitioner_id
             )
         }
+    if principal.user_id:
+        return ids
     ids |= {r[0] for r in db.query(ClinicalCondition.patient_id).filter(ClinicalCondition.recorded_by == principal.sub)}
     ids |= {r[0] for r in db.query(ClinicalHistoryItem.patient_id).filter(ClinicalHistoryItem.recorded_by == principal.sub)}
     return ids
+
+
+def require_patient_write_access(db: Session, principal: Principal, patient_id: str) -> None:
+    """Application users cannot bootstrap access by writing a record for an arbitrary patient."""
+    if principal.user_id:
+        require_patient_access(db, principal, patient_id)

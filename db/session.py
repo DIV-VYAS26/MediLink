@@ -78,10 +78,22 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def _verify_schema_is_migrated(bind: Engine) -> None:
     names = set(inspect(bind).get_table_names())
-    if "alembic_version" not in names or "concepts" not in names:
+    if not {"alembic_version", "concepts", "user_accounts", "user_sessions"} <= names:
         raise DatabaseConfigError(
             "Database schema is not migrated. Run 'alembic upgrade head' before starting in production."
         )
+    from pathlib import Path
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    root = Path(__file__).resolve().parent.parent
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "migrations"))
+    expected = set(ScriptDirectory.from_config(config).get_heads())
+    with bind.connect() as conn:
+        applied = set(conn.execute(text("SELECT version_num FROM alembic_version")).scalars())
+    if applied != expected:
+        raise DatabaseConfigError("Database migrations are out of date. Run 'alembic upgrade head'.")
 
 
 def init_db() -> None:

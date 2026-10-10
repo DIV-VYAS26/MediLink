@@ -4,7 +4,7 @@ from typing import Optional, Any
 from sqlalchemy import (
     BigInteger,
     func,
-    String, Text, Float, Boolean, Integer, JSON, ForeignKey, DateTime, Index
+    String, Text, Float, Boolean, Integer, JSON, ForeignKey, DateTime, Index, CheckConstraint
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 try:
@@ -521,3 +521,30 @@ class ConsentRecord(Base, TimestampMixin):
     expires_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     notice_version: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+
+class UserAccount(Base, TimestampMixin):
+    """Persistent application identity; email is normalized before insertion."""
+    __tablename__ = "user_accounts"
+    __table_args__ = (
+        CheckConstraint("role IN ('patient', 'doctor', 'admin')", name="ck_user_role"),
+        CheckConstraint("status IN ('active', 'pending', 'disabled')", name="ck_user_status"),
+        CheckConstraint("email = lower(email)", name="ck_user_email_lower"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+
+
+class UserSession(Base):
+    """Opaque browser sessions. Only the session token's hash is retained."""
+    __tablename__ = "user_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("user_accounts.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

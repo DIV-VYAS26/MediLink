@@ -39,6 +39,10 @@ class Principal(BaseModel):
     practitioner_id: Optional[str] = None
     abha_id: Optional[str] = None
     patient_consent_id: Optional[str] = None
+    patient_id: Optional[str] = None
+    user_id: Optional[str] = None
+    email: Optional[str] = None
+    account_status: str = "active"
 
 
 # ── key material ────────────────────────────────────────────────────────────
@@ -161,7 +165,10 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> Principal:
     """FastAPI dependency: 401 unless a valid credential is presented."""
-    principal = authenticate_request(_token_from_headers(authorization, x_api_key), db)
+    from security.accounts import authenticate_session
+
+    token = _token_from_headers(authorization, x_api_key)
+    principal = authenticate_request(token, db) if token else authenticate_session(request, db)
     if principal is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

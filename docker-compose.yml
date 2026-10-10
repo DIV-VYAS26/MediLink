@@ -29,14 +29,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-ayush_terminology_db}
       POSTGRES_HOST: db
       ALLOWED_ORIGINS: http://localhost:${MEDILINK_FRONTEND_PORT:-3002},http://127.0.0.1:${MEDILINK_FRONTEND_PORT:-3002}
-      # Compose is an explicitly local development profile. Keep its sign-in
-      # credential independent from stricter values in the host .env file.
-      ALLOW_DEV_TOKEN: "true"
-      ABHA_MOCK_TOKEN: test-mock-token
-      DEMO_DOCTOR_TOKEN: medilink-demo-doctor
-      DEMO_PATIENT_TOKEN: medilink-demo-patient
-      DEMO_ADMIN_TOKEN: medilink-demo-admin
+      ALLOW_DEV_TOKEN: "false"
+      ALLOW_DEMO_DATA: "false"
+      REQUIRE_CONSENT_FOR_WRITES: "true"
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      SECRET_KEY: ${SECRET_KEY:-default_secret_key_change_in_production}
       WHO_USE_MOCK: ${WHO_USE_MOCK:-true}
+      WHO_CLIENT_ID: ${WHO_CLIENT_ID:-}
+      WHO_CLIENT_SECRET: ${WHO_CLIENT_SECRET:-}
     ports:
       - "${MEDILINK_BACKEND_PORT:-8001}:8000"
     depends_on:

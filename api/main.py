@@ -86,9 +86,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_origin_regex=settings.ALLOWED_ORIGIN_REGEX,  # None unless explicitly configured
-    allow_credentials=False,  # credentials travel in the Authorization/X-API-Key header, not cookies
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-API-Key", "Accept"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key", "Accept", "X-CSRF-Token", "X-MediLink-Request"],
 )
 app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
 

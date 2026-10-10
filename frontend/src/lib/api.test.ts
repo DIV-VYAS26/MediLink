@@ -41,7 +41,9 @@ describe("apiFetch", () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.example.in/$expand?q=kasa");
-    expect(init.headers).toEqual({ "Content-Type": "application/json", Authorization: "Bearer k" });
+    expect(init.headers.get("Content-Type")).toBe("application/json");
+    expect(init.headers.get("Authorization")).toBe("Bearer k");
+    expect(init.credentials).toBe("include");
     expect(init.method).toBe("GET");
   });
 
@@ -50,6 +52,17 @@ describe("apiFetch", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { apiFetch } = await loadApi("");
     await apiFetch("/Bundle", { headers: { "Content-Type": "application/fhir+json" } });
-    expect(fetchMock.mock.calls[0][1].headers["Content-Type"]).toBe("application/fhir+json");
+    expect(fetchMock.mock.calls[0][1].headers.get("Content-Type")).toBe("application/fhir+json");
   });
+});
+
+
+it("fetches a session-bound CSRF token before a protected mutation", async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: "csrf-test" }))).mockResolvedValueOnce(new Response("{}"));
+  vi.stubGlobal("fetch", fetchMock);
+  const { apiFetch } = await loadApi();
+  await apiFetch("/api/history", { method: "POST", body: "{}" });
+  expect(fetchMock.mock.calls[0][0]).toBe("/backend/api/auth/csrf");
+  expect(fetchMock.mock.calls[1][1].headers.get("X-CSRF-Token")).toBe("csrf-test");
+  expect(fetchMock.mock.calls[1][1].credentials).toBe("include");
 });

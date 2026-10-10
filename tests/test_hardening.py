@@ -144,3 +144,17 @@ def test_docs_are_off_in_production_by_default():
     assert Settings(APP_ENV="production").docs_enabled is False
     assert Settings(APP_ENV="development").docs_enabled is True
     assert Settings(APP_ENV="production", DOCS_ENABLED=True).docs_enabled is True
+
+
+def test_account_endpoints_are_limited_even_for_successful_requests():
+    app = FastAPI()
+    app.add_middleware(RateLimitMiddleware, per_minute=1000, auth_fail_per_minute=2)
+
+    @app.post("/api/auth/login")
+    def login():
+        return {"ok": True}
+
+    c = TestClient(app)
+    assert c.post("/api/auth/login").status_code == 200
+    assert c.post("/api/auth/login").status_code == 200
+    assert c.post("/api/auth/login").status_code == 429

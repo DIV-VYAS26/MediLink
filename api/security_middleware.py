@@ -148,6 +148,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.requests = FixedWindowLimiter(per_minute)
         self.auth_failures = FixedWindowLimiter(auth_fail_per_minute)
+        self.auth_requests = FixedWindowLimiter(auth_fail_per_minute)
 
     @staticmethod
     def _too_many(retry_after: int, what: str) -> JSONResponse:
@@ -162,6 +163,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         ip = get_client_ip(request)
+        if request.method == "POST" and request.url.path in {"/api/auth/login", "/api/auth/signup"}:
+            allowed, retry = self.auth_requests.hit("auth:" + ip)
+            if not allowed:
+                return self._too_many(retry, "Too many account attempts. Try again later.")
         blocked, retry = self.auth_failures.peek_blocked("ip:" + ip)
         if blocked:
             return self._too_many(retry, "Too many failed authentication attempts. Try again later.")

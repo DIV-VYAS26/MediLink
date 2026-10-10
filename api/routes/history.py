@@ -18,9 +18,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from api.services.access import accessible_patient_ids, require_patient_access
+from api.services.access import accessible_patient_ids, require_patient_access, require_patient_write_access
 from api.services.consent import require_consent_if_enabled
-from db.models import ClinicalHistoryItem, DoctorPatientConnection
+from db.models import ClinicalHistoryItem, DoctorPatientConnection, UserAccount
 from db.session import get_db
 from security.audit_logger import AuditEvent, AuditLogger, get_audit_logger
 from security.auth import Principal
@@ -132,13 +132,14 @@ def add_history_item(
     audit_logger: AuditLogger = Depends(get_audit_logger),
 ):
     """Persist a new clinical history item."""
+    require_patient_write_access(db, principal, payload.patientId)
     require_consent_if_enabled(db, payload.patientId)
     db_item = ClinicalHistoryItem(
         id=str(uuid.uuid4()),  # server-assigned; client-supplied ids are ignored
         patient_id=payload.patientId,
         patient_name=payload.patientName,
         patient_abha=payload.patientAbha,
-        submitted_by=payload.submittedBy or principal.name or principal.sub,
+        submitted_by=principal.name or principal.sub,
         term=payload.term,
         system=payload.system,
         tm2_code=payload.tm2Code,
@@ -174,7 +175,7 @@ def get_all_connections(
     """Doctor-patient connections visible to the caller."""
     query = db.query(DoctorPatientConnection)
     if principal.role == "patient":
-        query = query.filter(DoctorPatientConnection.patient_id == (principal.abha_id or ""))
+        query = query.filter(DoctorPatientConnection.patient_id == (principal.patient_id or principal.abha_id or ""))
     elif principal.role != "admin":
         query = query.filter(DoctorPatientConnection.doctor_id == (principal.practitioner_id or ""))
     total = query.count()
@@ -203,31 +204,18 @@ def save_connection(
     principal: Principal = Depends(require_permission("Connection", "write")),
     audit_logger: AuditLogger = Depends(get_audit_logger),
 ):
-    """
-    Create a doctor-patient connection. A clinician may only connect patients to THEMSELVES and may
-    not take over a patient already connected to another doctor; admins may do either.
-    """
-    is_admin = principal.role == "admin"
-    doctor_id = payload.doctorId if is_admin else principal.practitioner_id
-    if not is_admin:
-        if not principal.practitioner_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={"error": "no_practitioner_id", "message": "This credential has no practitioner id."},
-            )
-        if payload.doctorId and payload.doctorId != principal.practitioner_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={"error": "not_your_patient_link", "message": "You may only create connections for yourself."},
-            )
-
+    """Administrator assignment of a registered patient to an approved doctor."""
+    patient = db.get(UserAccount, payload.patientId)
+    doctor = db.get(UserAccount, payload.doctorId) if payload.doctorId else None
+    if not patient or patient.role != "patient" or patient.status != "active":
+        raise HTTPException(422, detail={"message": "Select an active registered patient."})
+    if not doctor or doctor.role != "doctor" or doctor.status != "active":
+        raise HTTPException(422, detail={"message": "Select an approved active doctor."})
+    payload.patientName = patient.name
+    payload.doctorName = doctor.name
+    payload.patientAbha = None
+    doctor_id = doctor.id
     conn = db.query(DoctorPatientConnection).filter(DoctorPatientConnection.patient_id == payload.patientId).first()
-    if conn is not None and conn.doctor_id and conn.doctor_id != doctor_id and not is_admin:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"error": "already_connected", "message": "This patient is already connected to another doctor."},
-        )
-
     if conn is None:
         conn = DoctorPatientConnection(
             patient_id=payload.patientId, patient_name=payload.patientName, patient_abha=payload.patientAbha,
