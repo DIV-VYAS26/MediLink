@@ -20,7 +20,7 @@ it("logs in through the backend, uses its identity, and revokes the session on l
   await screen.findByLabelText("Email address");
   await user.type(screen.getByLabelText("Email address"), "patient@example.com");
   await user.type(screen.getByLabelText("Password"), "Correct-Horse-937!");
-  await user.click(screen.getByRole("button", { name: "Sign in", exact: true }));
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
   expect(await screen.findByText("Saved Patient (patient, active)")).toBeInTheDocument();
   const [url, init] = fetchMock.mock.calls[1];
   expect(url).toContain("/api/auth/login");
